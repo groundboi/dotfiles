@@ -58,12 +58,21 @@ case $(uname -s) in
     install_apt_packages || failed "APT package installation"
     command -v uv >/dev/null || UV_NO_MODIFY_PATH=1 install_script https://astral.sh/uv/install.sh sh || failed "uv"
     command -v bun >/dev/null || install_script https://bun.com/install bash || failed "bun"
+    if command -v bun >/dev/null; then
+      bun add --global bash-language-server yaml-language-server \
+        dockerfile-language-server-nodejs @microsoft/compose-language-service \
+        || failed "Neovim language servers"
+    fi
     ;;
   *)
     echo "Unsupported system" >&2
     exit 1
     ;;
 esac
+
+if command -v rustup >/dev/null; then
+  rustup component add rust-analyzer || failed "rust-analyzer"
+fi
 
 export ZSH="$HOME/.oh-my-zsh"
 if [[ ! -f $ZSH/oh-my-zsh.sh ]]; then
