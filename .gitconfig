@@ -18,5 +18,11 @@
 [user]
     name = groundboi
     email = 10442128+groundboi@users.noreply.github.com
-[url "git@github.com:"]
-	insteadOf = https://github.com/
+[fetch]
+    prune = true
+[rerere]
+    enabled = true
+[merge]
+    conflictStyle = zdiff3
+[include]
+    path = ~/.gitconfig.local

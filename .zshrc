@@ -1,26 +1,26 @@
-# Path to your Oh My Zsh installation.
-export ZSH="$HOME/.oh-my-zsh"
+[[ -r "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+if [[ -d "$HOME/.bun/bin" && ":$PATH:" != *":$HOME/.bun/bin:"* ]]; then
+    export PATH="$HOME/.bun/bin:$PATH"
+fi
 
-zstyle ':omz:update' mode auto      # update automatically without asking
+export ZSH="$HOME/.oh-my-zsh"
+zstyle ':omz:update' mode auto
 zstyle ':omz:update' frequency 13
 
-# Uncomment the following line if pasting URLs and other text is messed up.
-# DISABLE_MAGIC_FUNCTIONS="true"
-
-# Uncomment the following line to enable command auto-correction.
-# ENABLE_CORRECTION="true"
-
-# Example format: plugins=(rails git textmate ruby lighthouse)
-# Add wisely, as too many plugins slow down shell startup.
-plugins=(git zsh-vi-mode docker gh httpie zoxide zsh-syntax-highlighting zsh-autosuggestions)
+plugins=(git zsh-vi-mode docker gh httpie zoxide zsh-autosuggestions zsh-syntax-highlighting)
 SHOW_AWS_PROMPT=false
 ZVM_INIT_MODE=sourcing
-
-source $ZSH/oh-my-zsh.sh
-
-#####################
-# User configuration
-#####################
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+    source "$ZSH/oh-my-zsh.sh"
+else
+    autoload -Uz compinit colors
+    compinit
+    colors
+fi
 
 # Preferred editor for local and remote sessions
 if [[ -n $SSH_CONNECTION ]]; then
@@ -29,14 +29,10 @@ else
   export EDITOR='nvim'
 fi
 
-# Set personal aliases, overriding those provided by Oh My Zsh libs,
-# plugins, and themes.
-# For a full list of active aliases, run `alias`.
-
 setopt HIST_IGNORE_ALL_DUPS
 setopt nosharehistory
 HISTSIZE=10000
-HISTFILESIZE=20000
+SAVEHIST=20000
 
 if command -v eza &>/dev/null; then
     alias ll='eza -al --classify=auto --icons=auto'
@@ -50,11 +46,12 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
-# Use like `pwd | clip`
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    alias clip="xargs echo -n | pbcopy"
+if [[ $OSTYPE == darwin* ]]; then
+    alias clip=pbcopy
+elif [[ -n $WAYLAND_DISPLAY ]] && command -v wl-copy >/dev/null; then
+    alias clip=wl-copy
 else
-    alias clip="xclip -in -selection clipboard"
+    alias clip='xclip -in -selection clipboard'
 fi
 
 alias nv='nvim'
@@ -77,13 +74,19 @@ if command -v fzf &>/dev/null; then
     export FZF_CTRL_R_OPTS='--preview-window=hidden'
 fi
 
-alias bb="git branch --sort=-committerdate | fzf --height=20% --preview-window=hidden | xargs git checkout"
-alias review='nvim -c "DiffviewOpen origin/HEAD...HEAD --imply-local"'
+unalias bb 2>/dev/null || true
+bb() {
+    local branch
+    branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' refs/heads/ |
+        fzf --height=20% --preview-window=hidden) || return
+    [[ -n $branch ]] && git switch -- "$branch"
+}
+
+alias review='nvim -c "CodeDiff origin/HEAD..."'
 alias activate="source .venv/bin/activate"
 alias wts="wt switch"
 
 # See https://unix.stackexchange.com/questions/273529/shorten-path-in-zsh-prompt
-# Copy the Robby Russell theme source if you want to include git info
 PROMPT="%(?:%{$fg_bold[green]%}%1{❯%}:%{$fg_bold[red]%}%1{❯%}) %{$fg[cyan]%}%(5~|…/%4~|%~)%{$reset_color%} "
 
 # Initialize uv completion if available
@@ -94,9 +97,6 @@ fi
 
 export DOCKER_CLI_HINTS=false
 
-# Load any machine-specific environment
-[[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
-
 # Load any machine-specific configuration
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
@@ -104,7 +104,3 @@ if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)
 
 # Mole shell completion
 if output="$(mole completion zsh 2>/dev/null)"; then eval "$output"; fi
-
-if [[ -n $GHOSTTY_RESOURCES_DIR ]]; then
-    source "$GHOSTTY_RESOURCES_DIR"/shell-integration/zsh/ghostty-integration
-fi

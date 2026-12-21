@@ -1,64 +1,94 @@
-#!/bin/sh
+#!/bin/bash
+set -o pipefail
 
-system_type=$(uname -s)
-echo "[*] Detected system type: $system_type"
+failures=()
+failed() {
+  printf '[-] Failed: %s\n' "$1" >&2
+  failures+=("$1")
+}
 
-if [ "$system_type" = "Darwin" ]; then
-  if ! command -v brew >/dev/null 2>&1; then
-    echo "[+] Installing homebrew"
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# Download the whole installer before running it.
+install_script() {
+  local url=$1 shell=$2 script
+  shift 2
+  script=$(curl -fsSL "$url") && [[ -n $script ]] && "$shell" -c "$script" -- "$@"
+}
+
+setup_homebrew() {
+  local brew_path env_setup
+  brew_path=$(command -v brew)
+  if [[ -z $brew_path && ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+    install_script https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash || return 1
   fi
-
-  echo "[+] Upgrading homebrew and existing packages"
-  brew update || echo "[-] Warning: brew update failed"
-  brew upgrade || echo "[-] Warning: brew upgrade failed"
-
-  if [ -f "$HOME/.Brewfile" ]; then
-    echo "[+] Installing homebrew packages"
-    brew bundle --global || echo "[-] Warning: Some brew packages failed to install"
+  if [[ -z $brew_path ]]; then
+    brew_path=/opt/homebrew/bin/brew
+    [[ -x $brew_path ]] || brew_path=/usr/local/bin/brew
   fi
+  env_setup=$("$brew_path" shellenv bash) && eval "$env_setup"
+}
+
+install_apt_packages() {
+  local package
+  local packages=()
+  sudo apt-get update || failed "apt-get update"
+  while read -r package || [[ -n $package ]]; do
+    [[ -z $package || $package == '#'* ]] && continue
+    if LC_ALL=C apt-cache policy "$package" | grep -E 'Candidate: [0-9]' >/dev/null; then
+      packages+=("$package")
+    else
+      failed "no APT candidate for $package"
+    fi
+  done < "$HOME/.linux_packages.txt" || return 1
+  (( ${#packages[@]} )) || return 1
+  sudo apt-get install -y "${packages[@]}"
+}
+
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+case $(uname -s) in
+  Darwin)
+    if setup_homebrew; then
+      brew update || failed "brew update"
+      brew upgrade || failed "brew upgrade"
+      brew bundle --file="$HOME/.Brewfile" || failed "brew bundle"
+    else
+      failed "Homebrew setup"
+    fi
+    ;;
+  Linux)
+    install_apt_packages || failed "APT package installation"
+    command -v uv >/dev/null || UV_NO_MODIFY_PATH=1 install_script https://astral.sh/uv/install.sh sh || failed "uv"
+    command -v bun >/dev/null || install_script https://bun.com/install bash || failed "bun"
+    ;;
+  *)
+    echo "Unsupported system" >&2
+    exit 1
+    ;;
+esac
+
+export ZSH="$HOME/.oh-my-zsh"
+if [[ ! -f $ZSH/oh-my-zsh.sh ]]; then
+  install_script https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh sh \
+    --unattended --keep-zshrc || failed "Oh My Zsh (check for a partial install in $ZSH)"
 fi
 
-# Only supports debian-based distros
-if [ "$system_type" = "Linux" ]; then
-  sudo apt-get update || echo "[-] Warning: Failed to update package list"
-
-  echo "[+] Installing packages"
-  sudo apt-get install -y $(cat ~/.linux_packages.txt) || echo "[-] Warning: Failed to install some packages"
-
-  # Need to manually install things that Mac has brew packages for.
-  # Note that kubecolor, bruno, docker, jetbrains-mono-nerd-font, ghostty, obsidian, and a few others are missing
-  curl -LsSf https://astral.sh/uv/install.sh | sh || echo "[-] Warning: Failed to install uv"
-  source $HOME/.local/bin/env
-  curl -fsSL https://bun.com/install | bash || echo "[-] Warning: Failed to install bun"
+if [[ -f $ZSH/oh-my-zsh.sh ]]; then
+  for repo in jeffreytse/zsh-vi-mode zsh-users/zsh-autosuggestions zsh-users/zsh-syntax-highlighting; do
+    plugin="$ZSH/custom/plugins/${repo##*/}"
+    [[ -d $plugin/.git ]] || git clone "https://github.com/$repo.git" "$plugin" || failed "$repo"
+  done
 fi
 
-# Common to Darwin and Linux
-echo "[+] Installing more dev tooling"
-mkdir -p ~/.oh-my-zsh/custom/plugins/
-git clone https://github.com/jeffreytse/zsh-vi-mode ~/.oh-my-zsh/custom/plugins/zsh-vi-mode || echo "[-] Warning: Failed to install zsh-vi-mode"
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting || echo "[-] Warning: Failed to install zsh-syntax-highlighting"
-git clone https://github.com/zsh-users/zsh-autosuggestions ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions || echo "[-] Warning: Failed to install zsh-autosuggestions"
+for tool in ruff ty; do
+  uv tool install "$tool@latest" || failed "$tool"
+done
 
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" || echo "[-] Warning: Failed to install ohmyzsh"
-curl -fsSL https://opencode.ai/install | bash || echo "[-] Warning: Failed to install opencode"
-
-if command -v uv >/dev/null 2>&1; then
-  uv tool update-shell
-  uv tool install ruff@latest || echo "[-] Warning: Failed to install ruff"
-  uv tool install ty@latest || echo "[-] Warning: Failed to install ty"
-else
-  echo "[-] Warning: uv not found, skipping tool installations"
+if ! gh extension list | grep -F 'dlvhdr/gh-dash' >/dev/null; then
+  gh extension install dlvhdr/gh-dash || failed "gh-dash"
 fi
 
-if command -v gh >/dev/null 2>&1; then
-  gh extension install dlvhdr/gh-dash || echo "[-] Warning: Failed to install gh-dash"
-else
-  echo "[-] Warning: gh not found, skipping extension installation"
+if (( ${#failures[@]} )); then
+  printf '[-] Bootstrap finished with %d failure(s):\n' "${#failures[@]}" >&2
+  printf '  - %s\n' "${failures[@]}" >&2
+  exit 1
 fi
-
-echo "[+] Installing tmux plugins with tpm"
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm || echo "[-] Warning: Failed to install tpm"
-~/.tmux/plugins/tpm/bin/install_plugins || echo "[-] Warning: Installing tmux plugins failed"
-
 echo "[+] Bootstrap complete!"
