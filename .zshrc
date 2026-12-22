@@ -23,10 +23,10 @@ else
 fi
 
 # Preferred editor for local and remote sessions
-if [[ -n $SSH_CONNECTION ]]; then
-  export EDITOR='vim'
-else
+if command -v nvim &>/dev/null; then
   export EDITOR='nvim'
+else
+  export EDITOR='vim'
 fi
 
 setopt HIST_IGNORE_ALL_DUPS

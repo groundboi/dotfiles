@@ -8,17 +8,15 @@ vim.opt.expandtab = true -- convert <TAB> keypress to spaces
 vim.opt.number = true -- show line numbers
 vim.opt.relativenumber = true -- use relative line numbers for easier jumps
 vim.opt.cursorline = true -- highlight current line
-vim.opt.wildmenu = true -- autocomplete menu for commands
 vim.opt.wildmode = "longest:full" -- don't auto-fill the first match when tab completing in commands
 vim.opt.completeopt = "menu,longest,menuone,popup" -- similar as above, but for ins-mode completion
-vim.opt.wildoptions = "pum" -- use popup menu for completion
 vim.opt.splitbelow = true -- horizontal splits are added below
 vim.opt.splitright = true -- vertical splits are added to right
 vim.opt.ignorecase = true -- ignore case in search results
 vim.opt.smartcase = true -- ...unless there is a capital in the search
 vim.opt.mouse = "a" -- mouse support, nice for resizing splits
 vim.opt.scrolloff = 5 -- have a few context lines when scrolling
-vim.opt.listchars = { trail = "-", tab = "> " } -- show trailing whitespace with this char
+vim.opt.listchars = { trail = "·", tab = "> " }
 vim.opt.list = true -- needed for the above setting
 vim.opt.undofile = true -- persistent undo
 
@@ -394,8 +392,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
 -----------------------------------
 -- Highlighting trailing whitespace
 -----------------------------------
--- Matches belong to windows. Leave plugin windows and insert mode alone.
+-- Hide only the trailing markers while typing in the active window.
 local function update_whitespace(event)
+    if event.event == "InsertEnter" and vim.bo.buftype == "" then
+        vim.opt_local.listchars:remove("trail")
+    elseif event.event == "InsertLeave" and vim.bo.buftype == "" then
+        vim.opt_local.listchars:append({ trail = "·" })
+    end
     if vim.w.trailing_space_match then
         -- A plugin may have cleared this window's matches already.
         pcall(vim.fn.matchdelete, vim.w.trailing_space_match)
