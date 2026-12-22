@@ -1,0 +1,5 @@
+worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
+
+[aliases]
+clean = "wt step prune {{ args }}"
+clean-preview = "wt step prune --dry-run {{ args }}"

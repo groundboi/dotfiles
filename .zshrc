@@ -74,17 +74,79 @@ if command -v fzf &>/dev/null; then
     export FZF_CTRL_R_OPTS='--preview-window=hidden'
 fi
 
-unalias bb 2>/dev/null || true
-bb() {
-    local branch
-    branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' refs/heads/ |
-        fzf --height=20% --preview-window=hidden) || return
-    [[ -n $branch ]] && git switch -- "$branch"
-}
-
 alias review='nvim -c "CodeDiff origin/HEAD..."'
 alias activate="source .venv/bin/activate"
 alias wts="wt switch"
+
+_devupdate_step() {
+    local label=$1 log
+    local yellow='' green='' red='' reset=''
+    if [[ -t 1 && $TERM != dumb && -z $NO_COLOR ]]; then
+        yellow=$'\e[33m' green=$'\e[32m' red=$'\e[31m' reset=$'\e[0m'
+    fi
+    shift
+    log=$(mktemp "${TMPDIR:-/tmp}/devupdate.XXXXXXXX") || return 1
+    printf '%-25s ' "$label"
+    [[ -t 1 ]] && printf '%supdating…%s' "$yellow" "$reset"
+    if "$@" >"$log" 2>&1; then
+        [[ -t 1 ]] && printf '\r%-25s ' "$label"
+        printf '%s✓ done%s   \n' "$green" "$reset"
+        command rm -f -- "$log"
+    else
+        [[ -t 1 ]] && printf '\r%-25s ' "$label"
+        printf '%s✗ failed%s  %s\n' "$red" "$reset" "$log"
+        return 1
+    fi
+}
+
+_devupdate_zsh_plugins() {
+    local plugin dir result=0
+    for plugin in zsh-vi-mode zsh-autosuggestions zsh-syntax-highlighting; do
+        dir="${ZSH_CUSTOM:-$ZSH/custom}/plugins/$plugin"
+        [[ -d "$dir/.git" ]] || continue
+        print -r -- "Updating $plugin"
+        git -C "$dir" pull --ff-only || result=1
+    done
+    return "$result"
+}
+
+devupdate() {
+    local result=0
+    if command -v brew &>/dev/null; then
+        _devupdate_step Homebrew brew update &&
+            _devupdate_step "Homebrew packages" brew upgrade || result=1
+    fi
+    if command -v rustup &>/dev/null; then
+        _devupdate_step "Rustup and toolchains" rustup update || result=1
+    fi
+    if command -v uv &>/dev/null; then
+        _devupdate_step "uv tools" uv tool upgrade --all || result=1
+    fi
+
+    if [[ -f "$ZSH/tools/upgrade.sh" ]]; then
+        _devupdate_step "Oh My Zsh" zsh -f "$ZSH/tools/upgrade.sh" || result=1
+        _devupdate_step "Oh My Zsh plugins" _devupdate_zsh_plugins || result=1
+    fi
+
+    if command -v nvim &>/dev/null; then
+        _devupdate_step "Neovim plugins" nvim --headless -i NONE '+Lazy! update' '+lua
+            local plugins = vim.iter(require("lazy").plugins())
+            if vim.v.errmsg ~= "" or plugins:any(require("lazy.core.plugin").has_errors) then
+                vim.cmd("cquit")
+            end
+        ' +qa || result=1
+        # Load the updated plugin and wait for asynchronous parser installs.
+        _devupdate_step "Treesitter parsers" nvim --headless -i NONE '+lua
+            local ok, updated = pcall(function()
+                return require("nvim-treesitter").update(nil, { summary = true }):wait(300000)
+            end)
+            if not ok then print(updated) end
+            if not ok or not updated then vim.cmd("cquit") end
+        ' +qa || result=1
+    fi
+
+    return "$result"
+}
 
 # See https://unix.stackexchange.com/questions/273529/shorten-path-in-zsh-prompt
 PROMPT="%(?:%{$fg_bold[green]%}%1{❯%}:%{$fg_bold[red]%}%1{❯%}) %{$fg[cyan]%}%(5~|…/%4~|%~)%{$reset_color%} "
