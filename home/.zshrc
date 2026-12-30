@@ -112,6 +112,9 @@ _devupdate_zsh_plugins() {
 
 devupdate() {
     local result=0
+    if [[ -x "$HOME/.local/bin/mise" && ! -L "$HOME/.local/bin/mise" ]]; then
+        _devupdate_step mise "$HOME/.local/bin/mise" self-update --yes --no-plugins || result=1
+    fi
     if command -v brew &>/dev/null; then
         _devupdate_step Homebrew brew update &&
             _devupdate_step "Homebrew packages" brew upgrade || result=1
@@ -121,6 +124,9 @@ devupdate() {
     fi
     if command -v uv &>/dev/null; then
         _devupdate_step "uv tools" uv tool upgrade --all || result=1
+    fi
+    if command -v gh &>/dev/null; then
+        _devupdate_step "GitHub CLI extensions" gh extension upgrade --all || result=1
     fi
 
     if [[ -f "$ZSH/tools/upgrade.sh" ]]; then
