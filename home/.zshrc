@@ -85,6 +85,16 @@ _devupdate_step() {
         yellow=$'\e[33m' green=$'\e[32m' red=$'\e[31m' reset=$'\e[0m'
     fi
     shift
+    # APT needs a live terminal for sudo and package confirmation prompts.
+    if [[ $1 == --interactive ]]; then
+        shift
+        if "$@"; then
+            printf '%-25s %s✓ done%s\n' "$label" "$green" "$reset"
+            return 0
+        fi
+        printf '%-25s %s✗ failed%s\n' "$label" "$red" "$reset"
+        return 1
+    fi
     log=$(mktemp "${TMPDIR:-/tmp}/devupdate.XXXXXXXX") || return 1
     printf '%-25s ' "$label"
     [[ -t 1 ]] && printf '%supdating…%s' "$yellow" "$reset"
@@ -118,6 +128,12 @@ devupdate() {
     if command -v brew &>/dev/null; then
         _devupdate_step Homebrew brew update &&
             _devupdate_step "Homebrew packages" brew upgrade || result=1
+    fi
+    # Match ID exactly. Derivatives may list Debian or Ubuntu in ID_LIKE.
+    if [[ $OSTYPE == linux* && -r /etc/os-release ]] && command -v apt-get &>/dev/null &&
+       ( unset ID; source /etc/os-release && [[ $ID == debian || $ID == ubuntu ]] ); then
+        _devupdate_step "APT index" --interactive sudo apt-get update &&
+            _devupdate_step "APT packages" --interactive sudo apt-get upgrade || result=1
     fi
     if command -v rustup &>/dev/null; then
         _devupdate_step "Rustup and toolchains" rustup update || result=1

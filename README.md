@@ -4,7 +4,7 @@ Machine-specific overrides or anything sensitive should be in untracked files li
 
 ## Setting up a new machine
 
-Install Git and curl first. On macOS, install [Homebrew](https://brew.sh/) and follow its shell setup instructions. On Ubuntu, enable Universe and run `sudo apt update && sudo apt install git curl`.
+Install `git` and `curl` first. On macOS, install [Homebrew](https://brew.sh/) and follow its shell setup instructions. On Ubuntu, enable Universe and run `sudo apt update && sudo apt install git curl`.
 
 Set up [GitHub SSH access](https://docs.github.com/en/authentication/connecting-to-github-with-ssh), then run the following:
 
@@ -15,15 +15,19 @@ mise bootstrap --adopt git@github.com:groundboi/dotfiles.git --dry-run
 mise bootstrap --adopt git@github.com:groundboi/dotfiles.git
 ```
 
-If mise reports conflicting files, review and back them up before adopting. Open a new Zsh session afterward. If Ubuntu's GitHub CLI asks for authentication, run `gh auth login` and then `mise bootstrap` again for `gh-dash`.
-
 ## Updating dotfiles
 
-Edit the live file, then save a local checkpoint and sync it:
+Edit the dotfile, then save a local mise "checkpoint" and sync it:
 
 ```sh
 mise dot status
 mise dot save && mise dot sync
+```
+
+To use your own commit message, add `-d` to the save command.
+
+```sh
+mise dot save -d "Update Finder preferences" && mise dot sync
 ```
 
 Optionally, look at `mise dot history` before publishing.
@@ -32,15 +36,20 @@ Optionally, look at `mise dot history` before publishing.
 
 ```sh
 mise dot sync && mise dot pull
+mise bootstrap
 ```
 
-Since the mise config itself is a dotfile, and it specifies packages, macOS preferences, etc., you may want to run a `mise bootstrap` after to get any new packages.
+The `mise bootstrap` command above is optional. It's there because the mise config itself is a dotfile, and it specifies packages, macOS preferences, etc., so you may want to run it to get new packages for exmaple. Also note that `mise bootstrap` is idempotent.
 
 ## Updating software
 
-Run `devupdate` in Zsh. It updates standalone mise, Homebrew packages, rustup, uv tools, GitHub CLI extensions, Oh My Zsh, its plugins and Neovim plugins and parsers when available. On Ubuntu, update system packages separately with `sudo apt update && sudo apt upgrade`.
+```sh
+devupdate
+```
 
-## Quick reference
+The above is a `zsh` function that will update mise, homebrew packages, uv tools, and other dev software.
+
+## Mise quick reference
 
 | Goal | Command |
 | --- | --- |
