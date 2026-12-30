@@ -62,3 +62,8 @@ The above is a `zsh` function that will update mise, homebrew packages, uv tools
 | Check packages | `mise bootstrap packages status` |
 | Check macOS preferences | `mise bootstrap macos defaults status` |
 | Diagnose mise | `mise doctor` |
+| Preview a file rollback | `mise dot rollback ~/.zshrc --dry-run` |
+| Restore the previous saved version | `mise dot rollback ~/.zshrc` |
+| Restore one file from checkpoint <num> | `mise dot rollback ~/.zshrc --to <num>` |
+| Restore all tracked files from checkpoint <num> | `mise dot rollback --all --to <num>` |
+| Undo the rollback | `mise dot undo` |
