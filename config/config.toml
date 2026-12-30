@@ -1,16 +1,16 @@
-# Apple Silicon macOS and Ubuntu 24.04 / 26.04 with Universe enabled.
+# Mise config for macOS and Debian-based OSs with Universe enabled.
 # Run mise bootstrap to provision and devupdate in Zsh for updates.
-# This setup is public. Keep local overrides and credentials out of history.
+# This setup is public. Local overrides and credentials are not included.
 [settings.history]
 sync = "manual"
 
 [bootstrap.brew]
-# Keep existing application bundles and their macOS permissions.
+# Keep existing application bundles and their macOS permissions
 adopt = true
 homebrew_metadata = true
 
 [bootstrap.packages]
-# Same names on both platforms. Use the native manager for each OS.
+# Same names on both platforms - uses the native manager for each OS
 ascii = "latest"
 bat = "latest"
 binutils = "latest"
@@ -43,7 +43,7 @@ wget = "latest"
 yamllint = "latest"
 zoxide = "latest"
 
-# Mac formulae
+# Mac-specific packages
 "brew:actionlint" = { os = "macos" }
 "brew:awscli" = { os = "macos" }
 "brew:bash-language-server" = { os = "macos" }
@@ -81,7 +81,7 @@ zoxide = "latest"
 "brew:xh" = { os = "macos" }
 "brew:yaml-language-server" = { os = "macos" }
 
-# Mac apps and fonts
+# Mac-specific apps and fonts
 "brew-cask:bruno" = { os = "macos" }
 "brew-cask:fluidvoice" = { os = "macos" }
 "brew-cask:font-jetbrains-mono-nerd-font" = { os = "macos" }
@@ -90,7 +90,7 @@ zoxide = "latest"
 "brew-cask:raycast" = { os = "macos" }
 "brew-cask:rex-app" = { os = "macos" }
 
-# Ubuntu. The Linux task below installs uv and Bun from upstream.
+# Debian/Ubuntu
 "apt:build-essential" = { os = "linux" }
 "apt:ca-certificates" = { os = "linux" }
 "apt:clangd" = { os = "linux" }
@@ -109,14 +109,14 @@ zoxide = "latest"
 "apt:xclip" = { os = "linux" }
 "apt:zsh" = { os = "linux" }
 
-# Clone missing checkouts. Leave existing branches and updates to devupdate.
+# Clone missing checkouts for OMZ plugins
 [bootstrap.repos]
 "~/.oh-my-zsh" = { url = "https://github.com/ohmyzsh/ohmyzsh.git", depth = 1 }
 "~/.oh-my-zsh/custom/plugins/zsh-vi-mode" = { url = "https://github.com/jeffreytse/zsh-vi-mode.git" }
 "~/.oh-my-zsh/custom/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git" }
 "~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
 
-# Values from this Mac. Finder and Dock may need a relaunch.
+# Mac-specific system settings. Finder and Dock may need a relaunch
 [bootstrap.settings.macos.finder]
 show_pathbar = true
 show_status_bar = true
@@ -128,7 +128,6 @@ show_recents = false
 [bootstrap.settings.macos.keyboard]
 automatic_capitalization = true
 
-# Match the types macOS wrote for repeat rates, Dock size and tap to click.
 [bootstrap.settings.macos.defaults.NSGlobalDomain]
 KeyRepeat = 2.0
 InitialKeyRepeat = 25.0
@@ -156,7 +155,7 @@ ShowRecentTags = false
 ShowHardDrivesOnDesktop = false
 ShowExternalHardDrivesOnDesktop = true
 ShowRemovableMediaOnDesktop = true
-# This Mac removes old Trash items. Opt in separately on other machines.
+# Remove old Trash items
 # FXRemoveOldTrashItems = true
 
 [bootstrap.settings.macos.defaults."com.apple.desktopservices"]
@@ -167,7 +166,6 @@ DSDontWriteUSBStores = true
 ShowDayOfWeek = true
 ShowAMPM = true
 
-# Only track individual files. Keep local overrides and plugin locks private.
 [dotfiles]
 "~/.config/mise/config.toml" = { mode = "track" }
 "~/.zshrc" = { mode = "track" }
@@ -178,7 +176,7 @@ ShowAMPM = true
 "~/.config/rex/init.lua" = { mode = "track" }
 "~/.config/worktrunk/config.toml" = { mode = "track" }
 
-# Built-in bootstrap runs this after packages. Install missing pieces only.
+# Built-in bootstrap runs this after package installs
 [tasks.bootstrap]
 run = '''
 #!/usr/bin/env bash
@@ -192,13 +190,11 @@ if [[ $(uname -s) == Linux ]]; then
     sudo apt-get install --no-upgrade -y fastfetch
   fi
 
-  # Homebrew provides both on macOS. On Ubuntu, keep any existing installs.
   if ! command -v uv >/dev/null; then
     installer=$(curl -fsSL https://astral.sh/uv/install.sh)
     UV_NO_MODIFY_PATH=1 sh -c "$installer"
   fi
 
-  # Ubuntu uses uv for Ruff and ty. Preserve any existing uv version pins.
   installed=$(uv tool list --no-color)
   for tool in ruff ty; do
     if ! grep -q "^$tool " <<< "$installed"; then
