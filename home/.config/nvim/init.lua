@@ -8,17 +8,26 @@ vim.opt.expandtab = true -- convert <TAB> keypress to spaces
 vim.opt.number = true -- show line numbers
 vim.opt.relativenumber = true -- use relative line numbers for easier jumps
 vim.opt.cursorline = true -- highlight current line
+vim.opt.wildmenu = true -- autocomplete menu for commands
 vim.opt.wildmode = "longest:full" -- don't auto-fill the first match when tab completing in commands
 vim.opt.completeopt = "menu,longest,menuone,popup" -- similar as above, but for ins-mode completion
+vim.opt.wildoptions = "pum" -- use popup menu for completion
 vim.opt.splitbelow = true -- horizontal splits are added below
 vim.opt.splitright = true -- vertical splits are added to right
 vim.opt.ignorecase = true -- ignore case in search results
 vim.opt.smartcase = true -- ...unless there is a capital in the search
 vim.opt.mouse = "a" -- mouse support, nice for resizing splits
 vim.opt.scrolloff = 5 -- have a few context lines when scrolling
-vim.opt.listchars = { trail = "·", tab = "> " }
+vim.opt.listchars = { trail = "-", tab = "> " } -- show trailing whitespace with this char
 vim.opt.list = true -- needed for the above setting
 vim.opt.undofile = true -- persistent undo
+
+-- Create undo directory if it doesn't exist
+local undodir = vim.fn.expand("~/.config/nvim/undodir")
+if vim.fn.isdirectory(undodir) == 0 then
+    vim.fn.mkdir(undodir, "p")
+end
+vim.opt.undodir = undodir -- persistent undo dir
 
 vim.opt.signcolumn = "yes:1" -- with gitsigns, makes for nicer number/status column
 vim.opt.numberwidth = 2 -- with gitsigns, makes for nicer number/status column
@@ -26,16 +35,6 @@ vim.opt.statuscolumn = "%=%{v:virtnum < 1 ? (v:relnum?v:relnum:v:lnum) : ''}%s" 
 vim.opt.termguicolors = true -- enable 24-bit RGB colors
 vim.g.mapleader = " " -- set space to leader key
 vim.g.maplocalleader = " " -- ...and local leader key, just in case for ft plugins
-
--- The Compose language server only attaches to yaml.docker-compose.
-vim.filetype.add({
-    filename = {
-        ["compose.yaml"] = "yaml.docker-compose",
-        ["compose.yml"] = "yaml.docker-compose",
-        ["docker-compose.yaml"] = "yaml.docker-compose",
-        ["docker-compose.yml"] = "yaml.docker-compose",
-    },
-})
 
 ---------------------------
 -- Normal mode key mappings
@@ -46,9 +45,13 @@ vim.keymap.set("n", "<C-X>", ":close<CR>") -- close current split
 vim.keymap.set("n", "<Tab>", ":cnext<CR>zz", { silent = true }) -- cycle forward in qfix list
 vim.keymap.set("n", "<S-Tab>", ":cprev<CR>zz", { silent = true }) -- cycle backwards in qfix list
 vim.keymap.set({ "n", "v" }, "<leader>y", '"+y') -- yank to system clipboard
-vim.keymap.set("n", "<leader>sr", [[:%s/\<<C-r><C-w>\>/]], { desc = "Replace whole word under cursor" })
+vim.keymap.set("n", "<leader>r", ":%s/<<C-r><C-w>>/") -- search/replace word under cursor for current buffer
 vim.keymap.set("n", "<C-d>", "<C-d>zz") -- nicer move down in buffer
 vim.keymap.set("n", "<C-u>", "<C-u>zz") -- nicer move up in buffer
+vim.keymap.set("n", "<C-h>", "<C-w><C-h>")
+vim.keymap.set("n", "<C-l>", "<C-w><C-l>")
+vim.keymap.set("n", "<C-j>", "<C-w><C-j>")
+vim.keymap.set("n", "<C-k>", "<C-w><C-k>")
 
 ---------------------------
 -- Insert mode key mappings
@@ -57,6 +60,7 @@ vim.keymap.set("i", "<C-]>", "<C-X><C-]>") -- tag completion
 vim.keymap.set("i", "<C-F>", "<C-X><C-F>") -- filename completion
 vim.keymap.set("i", "<C-D>", "<C-X><C-D>") -- def/macro completion
 vim.keymap.set("i", "<C-L>", "<C-X><C-L>") -- line completion
+vim.keymap.set("i", "<C-O>", "<C-X><C-O>") -- omni-completion, likely via LSP
 
 ---------------------------
 -- Visual mode key mappings
@@ -70,7 +74,7 @@ vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv") -- move block up, auto-indenting al
 ------------------------------------------------
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
-    local output = vim.fn.system({
+    vim.fn.system({
         "git",
         "clone",
         "--filter=blob:none",
@@ -78,10 +82,6 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
         "--branch=stable", -- latest stable release
         lazypath,
     })
-    if vim.v.shell_error ~= 0 then
-        vim.notify("Failed to install lazy.nvim: " .. output, vim.log.levels.ERROR)
-        return
-    end
 end
 vim.opt.rtp:prepend(lazypath)
 
@@ -93,45 +93,28 @@ require("lazy").setup({
         "nvim-treesitter/nvim-treesitter",
         lazy = false,
         build = ":TSUpdate",
-        config = function()
-            local ts = require("nvim-treesitter")
-            vim.treesitter.language.register("bash", "sh")
-            local languages = {
-                "bash", "c", "cpp", "dockerfile", "go", "html", "javascript", "json",
-                "lua", "luadoc", "markdown", "markdown_inline", "python", "rust",
-                "swift", "toml", "typescript", "vim", "vimdoc", "yaml",
-            }
-            local installed = ts.get_installed("parsers")
-            local missing = vim.tbl_filter(function(lang)
-                return not vim.list_contains(installed, lang)
-            end, languages)
-            if #missing > 0 and vim.fn.executable("tree-sitter") == 1 then
-                ts.install(missing)
-            end
-
-            vim.api.nvim_create_autocmd("FileType", {
-                callback = function(args)
-                    local lang = vim.treesitter.language.get_lang(args.match)
-                    if not lang or not vim.list_contains(languages, lang) or not vim.treesitter.language.add(lang) then
-                        return
-                    end
-                    vim.treesitter.start(args.buf, lang)
-                    if vim.bo[args.buf].buftype ~= "" then
-                        return
-                    end
-                    if vim.treesitter.query.get(lang, "indents") then
-                        vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-                    end
-
-                    local opts = { buffer = args.buf }
-                    vim.keymap.set({ "n", "x" }, "<CR>", function()
-                        vim.treesitter.select("parent", vim.v.count1)
-                    end, opts)
-                    vim.keymap.set("x", "<BS>", function()
-                        vim.treesitter.select("child", vim.v.count1)
-                    end, opts)
-                end,
-            })
+        opts = {
+            ensure_installed = { "bash", "c", "html", "lua", "luadoc", "markdown", "vim", "vimdoc", "rust" },
+            auto_install = true,
+            highlight = {
+                enable = true,
+                -- Some languages depend on vim's regex hl system for indents.
+                -- If experiencing weird indenting, add language below
+                additional_vim_regex_highlighting = { "ruby" },
+            },
+            indent = { enable = true, disable = { "ruby" } },
+            incremental_selection = {
+                enable = true,
+                keymaps = {
+                    init_selection = "<CR>", -- enter will incrementally visually select higher scopes
+                    node_incremental = "<CR>", -- enter will incrementally visually select higher scopes
+                    scope_incremental = "<S-CR>", -- enter will incrementally visually select higher scopes
+                    node_decremental = "<BS>", -- backspace will decrementally visually select lower scopes
+                },
+            },
+        },
+        config = function(_, opts)
+            require("nvim-treesitter").setup(opts)
         end,
     },
     {
@@ -158,12 +141,7 @@ require("lazy").setup({
                 },
             })
 
-            -- Leave C and C++ to clangd.
-            vim.lsp.config("sourcekit", { filetypes = { "swift" } })
             vim.lsp.enable({
-                "sourcekit",
-                "bashls",
-                "yamlls",
                 "rust_analyzer",
                 "ty",
                 "clangd",
@@ -183,7 +161,8 @@ require("lazy").setup({
                     },
                 },
                 underline = true,
-                virtual_text = false,
+                -- Commenting out for tiny-inline-diagnostic
+                --virtual_text = true,
                 float = { border = "rounded" },
             })
         end,
@@ -242,6 +221,7 @@ require("lazy").setup({
         priority = 1000,
         config = function()
             require("tiny-inline-diagnostic").setup()
+            vim.diagnostic.config({ virtual_text = false }) -- Disable Neovim's default virtual text diagnostics
         end,
     },
     {
@@ -261,6 +241,14 @@ require("lazy").setup({
             vim.g.everforest_enable_italic = true
             vim.g.everforest_dim_inactive_windows = true
             vim.cmd.colorscheme("everforest")
+        end,
+    },
+    {
+        "christoomey/vim-tmux-navigator",
+        event = "VeryLazy",
+        cond = function()
+            local term = os.getenv("TERM")
+            return term and string.find(term, "tmux")
         end,
     },
     {
@@ -324,18 +312,24 @@ require("lazy").setup({
                 lua = { "stylua" },
                 python = { "ruff_format" },
                 go = { "goimports", "gofmt" },
-                sh = { "shfmt" },
-                bash = { "shfmt" },
-                c = { "clang_format" },
-                cpp = { "clang_format" },
+                shell = { "shfmt" },
                 javascript = { "prettier" },
                 typescript = { "prettier" },
-                json = { "prettier" },
             },
             default_format_opts = { lsp_format = "fallback" },
             formatters = { stylua = { prepend_args = { "--indent-type", "spaces" } } },
         },
     },
+    --{
+    --    "towolf/vim-helm",
+    --    ft = "helm"
+    --},
+    --{
+    --    "brianhuster/live-preview.nvim",
+    --    dependencies = {
+    --        "ibhagwan/fzf-lua",
+    --    },
+    --},
     {
         "stevearc/quicker.nvim",
         event = "FileType qf",
@@ -376,40 +370,42 @@ require("lazy").setup({
 --------------------------
 vim.api.nvim_create_autocmd("LspAttach", {
     callback = function(args)
-        local function map(key, action, desc)
-            vim.keymap.set("n", key, action, { silent = true, buffer = args.buf, desc = desc })
-        end
-        -- Keep grr, gri, grn, gra and insert-mode Ctrl-S available as Neovim defaults.
-        map("gd", vim.lsp.buf.definition, "Go to definition")
-        map("<C-s>", vim.lsp.buf.signature_help, "Signature help")
-        map("<leader>r", vim.lsp.buf.rename, "Rename symbol")
-        map("<leader>ca", vim.lsp.buf.code_action, "Code action")
-        map("<leader>do", vim.diagnostic.open_float, "Line diagnostics")
-        map("<leader>dq", vim.diagnostic.setqflist, "Diagnostics in quickfix")
+        local bufopts = { noremap = true, silent = true, buffer = args.buf }
+        -- Note, CTRL-] also goes to definition by default!
+        vim.keymap.set("n", "gd", vim.lsp.buf.definition, bufopts) -- go to definition
+        -- As of nvim 0.11.0, the below is also mapped to grr by default
+        vim.keymap.set("n", "gr", vim.lsp.buf.references, bufopts) -- populate qflist with references
+        -- As of nvim 0.10.0, 'K' by default maps to vim.lsp.buf.hover        -- popup hover information on symbol
+        -- As of nvim 0.11.0, the below is also mapped to CTRL-S in insert mode by default
+        vim.keymap.set({ "n", "i" }, "<c-s>", vim.lsp.buf.signature_help, bufopts) -- signature help on function args
+        -- As of nvim 0.11.0, the below is also mapped to grn by default
+        vim.keymap.set("n", "<leader>r", vim.lsp.buf.rename, bufopts) -- rename symbol
+        -- As of nvim 0.11.0, the below is also mapped to gra by default
+        vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, bufopts) -- view/take possible code actions
+        vim.keymap.set("n", "<leader>do", vim.diagnostic.open_float, bufopts) -- view diagnostic for line
+        vim.keymap.set("n", "<leader>dq", vim.diagnostic.setqflist, bufopts) -- populate qflist with all diagnostic issues
+        -- As of nvim 0.10.0, '[d' and ']d' go to diagnostics by default!     -- go to previous/next diagnostic in buffer
+        vim.api.nvim_buf_set_option(args.buf, "omnifunc", "v:lua.vim.lsp.omnifunc")
     end,
 })
 
 -----------------------------------
 -- Highlighting trailing whitespace
 -----------------------------------
--- Hide only the trailing markers while typing in the active window.
-local function update_whitespace(event)
-    if event.event == "InsertEnter" and vim.bo.buftype == "" then
-        vim.opt_local.listchars:remove("trail")
-    elseif event.event == "InsertLeave" and vim.bo.buftype == "" then
-        vim.opt_local.listchars:append({ trail = "·" })
-    end
-    if vim.w.trailing_space_match then
-        -- A plugin may have cleared this window's matches already.
-        pcall(vim.fn.matchdelete, vim.w.trailing_space_match)
-        vim.w.trailing_space_match = nil
-    end
-    if event.event ~= "InsertEnter" and vim.bo.buftype == "" then
-        vim.w.trailing_space_match = vim.fn.matchadd("Error", [[\s\+$]])
-    end
-end
-vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter", "InsertEnter", "InsertLeave" }, {
-    callback = update_whitespace,
+vim.cmd([[match TrailingWhitespace /\s\+$/]])
+vim.api.nvim_set_hl(0, "TrailingWhitespace", { link = "Error" })
+
+-- The below autocmds are so we don't highlight in insert mode
+vim.api.nvim_create_autocmd("InsertEnter", {
+    callback = function()
+        vim.api.nvim_set_hl(0, "TrailingWhitespace", { link = "Whitespace" })
+    end,
+})
+
+vim.api.nvim_create_autocmd("InsertLeave", {
+    callback = function()
+        vim.api.nvim_set_hl(0, "TrailingWhitespace", { link = "Error" })
+    end,
 })
 
 -----------------------------------
@@ -421,3 +417,5 @@ vim.api.nvim_create_autocmd({ "FileType" }, {
         vim.opt_local.expandtab = false
     end,
 })
+
+vim.cmd.colorscheme("everforest")
