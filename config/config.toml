@@ -1,2 +1,232 @@
-[tools]
-java = "openjdk-25"
+# Mise config for macOS and Debian-based OSs with Universe enabled.
+# Run mise bootstrap to provision and devupdate in Zsh for updates.
+# This setup is public. Local overrides and credentials are not included.
+[settings.history]
+sync = "manual"
+
+[bootstrap.brew]
+# Keep existing application bundles and their macOS permissions
+adopt = true
+homebrew_metadata = true
+
+[bootstrap.packages]
+# Same names on both platforms - uses the native manager for each OS
+ascii = "latest"
+bat = "latest"
+binutils = "latest"
+ccache = "latest"
+clang-format = "latest"
+cmake = "latest"
+coreutils = "latest"
+eza = "latest"
+figlet = "latest"
+fzf = "latest"
+gh = "latest"
+git = "latest"
+gopls = "latest"
+htop = "latest"
+httpie = "latest"
+jq = "latest"
+just = "latest"
+kubecolor = "latest"
+llvm = "latest"
+magic-wormhole = "latest"
+neovim = "latest"
+nmap = "latest"
+pandoc = "latest"
+ripgrep = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+tree-sitter-cli = "latest"
+vim = "latest"
+wget = "latest"
+yamllint = "latest"
+zoxide = "latest"
+
+# Mac-specific packages
+"brew:actionlint" = { os = "macos" }
+"brew:awscli" = { os = "macos" }
+"brew:bash-language-server" = { os = "macos" }
+"brew:bat-extras" = { os = "macos" }
+"brew:btop" = { os = "macos" }
+"brew:dive" = { os = "macos" }
+"brew:docker-completion" = { os = "macos" }
+"brew:docker-compose-langserver" = { os = "macos" }
+"brew:dockerfile-language-server" = { os = "macos" }
+"brew:doggo" = { os = "macos" }
+"brew:fastfetch" = { os = "macos" }
+"brew:fd" = { os = "macos" }
+"brew:glow" = { os = "macos" }
+"brew:goimports" = { os = "macos" }
+"brew:hadolint" = { os = "macos" }
+"brew:ipython" = { os = "macos" }
+"brew:k9s" = { os = "macos" }
+"brew:lua-language-server" = { os = "macos" }
+"brew:mole" = { os = "macos" }
+"brew:neofetch" = { os = "macos" }
+"brew:oven-sh/bun/bun" = { os = "macos" }
+"brew:pkgconf" = { os = "macos" }
+"brew:poppler" = { os = "macos" }
+"brew:ripgrep-all" = { os = "macos" } # rga
+"brew:ruff" = { os = "macos" }
+"brew:snitch" = { os = "macos" }
+"brew:stylua" = { os = "macos" }
+"brew:tldr" = { os = "macos" }
+"brew:ty" = { os = "macos" }
+"brew:ugrep" = { os = "macos" }
+"brew:uv" = { os = "macos" }
+"brew:watch" = { os = "macos" }
+"brew:whosthere" = { os = "macos" }
+"brew:worktrunk" = { os = "macos" }
+"brew:xh" = { os = "macos" }
+"brew:yaml-language-server" = { os = "macos" }
+
+# Mac-specific apps and fonts
+"brew-cask:bruno" = { os = "macos" }
+"brew-cask:fluidvoice" = { os = "macos" }
+"brew-cask:font-jetbrains-mono-nerd-font" = { os = "macos" }
+"brew-cask:obsidian" = { os = "macos" }
+"brew-cask:orbstack" = { os = "macos" }
+"brew-cask:raycast" = { os = "macos" }
+"brew-cask:rex-app" = { os = "macos" }
+
+# Debian/Ubuntu
+"apt:build-essential" = { os = "linux" }
+"apt:ca-certificates" = { os = "linux" }
+"apt:clangd" = { os = "linux" }
+"apt:curl" = { os = "linux" }
+"apt:docker-compose-v2" = { os = "linux" }
+"apt:fd-find" = { os = "linux" }
+"apt:golang-golang-x-tools" = { os = "linux" }
+"apt:ipython3" = { os = "linux" }
+"apt:nodejs" = { os = "linux" } # Bun installs the language servers, but they run under Node.
+"apt:pkg-config" = { os = "linux" }
+"apt:poppler-utils" = { os = "linux" }
+"apt:tealdeer" = { os = "linux" } # Provides tldr on both Ubuntu releases.
+"apt:tree" = { os = "linux" }
+"apt:unzip" = { os = "linux" }
+"apt:wl-clipboard" = { os = "linux" }
+"apt:xclip" = { os = "linux" }
+"apt:zsh" = { os = "linux" }
+
+# Clone missing checkouts for OMZ plugins
+[bootstrap.repos]
+"~/.oh-my-zsh" = { url = "https://github.com/ohmyzsh/ohmyzsh.git", depth = 1 }
+"~/.oh-my-zsh/custom/plugins/zsh-vi-mode" = { url = "https://github.com/jeffreytse/zsh-vi-mode.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
+
+# Mac-specific system settings. Finder and Dock may need a relaunch
+[bootstrap.settings.macos.finder]
+show_pathbar = true
+show_status_bar = true
+preferred_view_style = "list"
+
+[bootstrap.settings.macos.dock]
+show_recents = false
+
+[bootstrap.settings.macos.keyboard]
+automatic_capitalization = true
+
+[bootstrap.settings.macos.defaults.NSGlobalDomain]
+KeyRepeat = 2.0
+InitialKeyRepeat = 25.0
+AppleInterfaceStyle = "Dark"
+AppleActionOnDoubleClick = "Fill"
+AppleEnableSwipeNavigateWithScrolls = false
+NSAutomaticPeriodSubstitutionEnabled = true
+"com.apple.trackpad.forceClick" = true
+
+[bootstrap.settings.macos.defaults."com.apple.AppleMultitouchTrackpad"]
+Clicking = 0
+TrackpadThreeFingerDrag = false
+
+[bootstrap.settings.macos.defaults."com.apple.WindowManager"]
+EnableTiledWindowMargins = false
+
+[bootstrap.settings.macos.defaults."com.apple.dock"]
+tilesize = 38.0
+mineffect = "scale"
+minimize-to-application = true
+
+[bootstrap.settings.macos.defaults."com.apple.finder"]
+ShowSidebar = true
+ShowRecentTags = false
+ShowHardDrivesOnDesktop = false
+ShowExternalHardDrivesOnDesktop = true
+ShowRemovableMediaOnDesktop = true
+# Remove old Trash items
+# FXRemoveOldTrashItems = true
+
+[bootstrap.settings.macos.defaults."com.apple.desktopservices"]
+DSDontWriteNetworkStores = true
+DSDontWriteUSBStores = true
+
+[bootstrap.settings.macos.defaults."com.apple.menuextra.clock"]
+ShowDayOfWeek = true
+ShowAMPM = true
+
+[dotfiles]
+"~/.config/mise/config.toml" = { mode = "track" }
+"~/.zshrc" = { mode = "track" }
+"~/.bashrc" = { mode = "track" }
+"~/.gitconfig" = { mode = "track" }
+"~/.vimrc" = { mode = "track" }
+"~/.config/nvim/init.lua" = { mode = "track" }
+"~/.config/rex/init.lua" = { mode = "track" }
+"~/.config/worktrunk/config.toml" = { mode = "track" }
+
+# Built-in bootstrap runs this after package installs
+[tasks.bootstrap]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+
+if [[ $(uname -s) == Linux ]]; then
+  # Ubuntu 24.04 lacks fastfetch. Avoid a sudo prompt on repeat runs.
+  if ! command -v fastfetch >/dev/null &&
+     LC_ALL=C apt-cache policy fastfetch | grep -E 'Candidate: [0-9]' >/dev/null; then
+    sudo apt-get install --no-upgrade -y fastfetch
+  fi
+
+  if ! command -v uv >/dev/null; then
+    installer=$(curl -fsSL https://astral.sh/uv/install.sh)
+    UV_NO_MODIFY_PATH=1 sh -c "$installer"
+  fi
+
+  installed=$(uv tool list --no-color)
+  for tool in ruff ty; do
+    if ! grep -q "^$tool " <<< "$installed"; then
+      uv tool install "$tool"
+    fi
+  done
+
+  if ! command -v bun >/dev/null; then
+    installer=$(curl -fsSL https://bun.com/install)
+    # Avoid installer edits to tracked shell files.
+    SHELL=/bin/sh bash -c "$installer"
+  fi
+
+  servers=(
+    bash-language-server yaml-language-server
+    dockerfile-language-server-nodejs @microsoft/compose-language-service
+  )
+  for server in "${servers[@]}"; do
+    [[ -f "$HOME/.bun/install/global/node_modules/$server/package.json" ]] && continue
+    # YAML server 2 requires Node >=22.13. Ubuntu 24.04 ships Node 18.
+    if [[ $server == yaml-language-server ]] &&
+       dpkg --compare-versions "$(node -p 'process.versions.node')" lt 22.13.0; then
+      server=yaml-language-server@1
+    fi
+    bun add --global "$server"
+  done
+fi
+
+if command -v rustup >/dev/null && rustup show active-toolchain >/dev/null 2>&1; then
+  rustup component add rust-analyzer
+fi
+
+# Ubuntu's older gh requires login (exit 4). Rerun bootstrap after gh auth login.
+gh extension install dlvhdr/gh-dash || [[ $? == 4 ]]
+'''
