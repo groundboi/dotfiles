@@ -166,6 +166,49 @@ DSDontWriteUSBStores = true
 ShowDayOfWeek = true
 ShowAMPM = true
 
+# Rex keyboard shortcuts live in ~/.config/rex/init.lua
+[bootstrap.settings.macos.defaults."com.superlogical.rex"]
+"rex.agents.names-sessions" = false
+"Workspace.appearance" = "dark"
+"Workspace.tabStyle" = "horizontal"
+"Workspace.tabsFillAvailableSpace" = false
+"Workspace.showsPaneHeaders" = false
+"Workspace.balancesSplitsOnCreation" = true
+"Workspace.usesPaneGlass" = false
+"Workspace.terminalFontName" = "Menlo"
+"Workspace.terminalFontSmoothing" = false
+"Workspace.terminalImproveTextContrast" = true
+"Workspace.terminalCopyOnSelect" = true
+"Workspace.terminalCursorStyle" = "block"
+"Workspace.terminalCursorRounded" = false
+"Workspace.terminalSmoothCursorMovement" = false
+"Workspace.showsProgramActivityNotifications" = true
+"Workspace.playsProgramActivitySounds" = false
+
+[bootstrap.settings.macos.defaults."com.FluidApp.app"]
+HotkeyMode = "hold"
+PressAndHoldMode = true
+SelectedSpeechModel = "fluid-parakeet-pro"
+TextInsertionMode = "reliablePaste"
+SaveTranscriptionHistory = false
+ShowInDock = false
+ShowMainWindowAtLoginLaunch = false
+OverlaySize = "medium"
+OverlayBottomOffset = 50.0
+ShowMicrophoneChangeAlerts = false
+FluidMeetEnabled = true
+MeetingCalendarEnabled = true
+MeetingAudioRetentionPolicy = "days7"
+MeetingOverlayPreference = "pill"
+ShareAnonymousAnalytics = false
+ShareDailyUsage = false
+
+[bootstrap.settings.macos.login_items]
+apps = [
+  "/Applications/FluidVoice.app",
+  "/Applications/Raycast.app",
+]
+
 [dotfiles]
 "~/.config/mise/config.toml" = { mode = "track" }
 "~/.zshrc" = { mode = "track" }
@@ -183,7 +226,9 @@ run = '''
 set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
 
-if [[ $(uname -s) == Linux ]]; then
+if [[ $(uname -s) == Darwin ]]; then
+  rex skill setup --session-naming=false
+elif [[ $(uname -s) == Linux ]]; then
   # Ubuntu 24.04 lacks fastfetch. Avoid a sudo prompt on repeat runs.
   if ! command -v fastfetch >/dev/null &&
      LC_ALL=C apt-cache policy fastfetch | grep -E 'Candidate: [0-9]' >/dev/null; then
